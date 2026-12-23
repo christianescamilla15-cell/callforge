@@ -1,0 +1,10 @@
+# Excepciones de pip-audit: una por línea, SIEMPRE con fecha de vencimiento y motivo. Al vencer, el CI bloquea.
+# ID exp:AAAA-MM-DD  # motivo: sin arreglo publicado y no alcanzable porque …
+#
+# orjson 3.13.0 es la última versión publicada y las cuatro siguen sin arreglo (revisado el 2026-12-23). Llega de
+# rebote con langgraph (langgraph-sdk y langsmith), que no va a la imagen de producción, y Switchboard no lo llama:
+# tests/test_dependencias.py corre todos los escenarios del motor con orjson minado.
+PYSEC-2026-4403 exp:2027-02-01  # motivo: colisión de llaves en loads(); sin arreglo y no se llama
+PYSEC-2026-4404 exp:2027-02-01  # motivo: desbordamiento en dumps(); sin arreglo y no se llama
+PYSEC-2026-4405 exp:2027-02-01  # motivo: uso tras liberar en loads(); sin arreglo y no se llama
+PYSEC-2026-4406 exp:2027-02-01  # motivo: desbordamiento en dumps() al cerrar arreglos; sin arreglo y no se llama

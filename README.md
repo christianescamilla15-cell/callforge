@@ -1,40 +1,56 @@
-# CallForge
-
-> **Multi-agent voice + LLM customer support platform.** Whisper STT (0.9s) → 6 specialized agents → Kokoro TTS (CPU, RTF 0.34). LLM provider fallback (Groq → Ollama → Mock) for zero-cost offline operation. Clean Architecture, multi-tenant, Windows-service deployable.
+# Switchboard · `callforge`
 
 [![ci](https://github.com/christianescamilla15-cell/callforge/actions/workflows/ci.yml/badge.svg)](https://github.com/christianescamilla15-cell/callforge/actions/workflows/ci.yml)
 [![seguridad](https://github.com/christianescamilla15-cell/callforge/actions/workflows/seguridad.yml/badge.svg)](https://github.com/christianescamilla15-cell/callforge/actions/workflows/seguridad.yml)
-[![Python](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/downloads/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-async-009688.svg)](https://fastapi.tiangolo.com/)
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
----
+**English** · [Español](README.es.md)
 
-## What this proves
+**Measure the search before you trust the answer.**
 
-| Capability | Evidence |
+Switchboard is a support assistant that takes a question by voice or text, looks it up in a company's articles and answers.
+Six agents share the work: one sorts the question, two answer, one grades the answer, one hands over to a person and one
+sums up.
+
+A language model writes a fine answer even when the search found nothing. So the search is measured on its own, with 86
+fixed questions over 40 articles. This is how often the right article came up among the first three:
+
+| | Asked with the article's words | Asked in other words |
+|---|---:|---:|
+| Keywords only | 32 of 32 | 0 of 32 |
+| The model in use, `nomic-embed-text` | 32 of 32 | 5 of 32 |
+| The candidate, `bge-m3` | 32 of 32 | 27 of 32 |
+| Control: shuffled vectors | 1 of 32 | 6 of 32 |
+
+When people ask in other words, the model in use does no better than the control. Reading a few good answers would never
+have shown it. [The full report](docs/evaluacion_rag.md) (in Spanish).
+
+The evaluation runs on every change and can block it. It also runs against deliberate sabotage: shuffled vectors, a random
+search and altered figures. If a sabotaged version passes, the check itself is broken.
+
+## What is inside
+
+| | |
 |---|---|
-| **Production-grade multi-agent orchestration** | 6 specialized agents (Router, Support, Troubleshooting, Escalation, Quality, Summarizer) coordinated via an explicit state machine, plus a **LangGraph adapter with measured parity** behind the same application port. The state machine is still the default engine and the production image ships without any framework ([ADR 0005](docs/adr/0005-adaptador-langgraph.md)) |
-| **Evaluated RAG** | Versioned eval set (40-doc KB, 86 questions with expected source and reference answer), deterministic retrieval metrics (hit@k, MRR, citation coverage) over real `nomic-embed-text` vectors, citation-checked faithfulness and key-fact exactness, a CI gate with negative controls (shuffled embeddings, random retriever, altered numbers) plus a versioned snapshot of the production SupportAgent prompt on a small local LLM with an optional LLM judge: [docs/evaluacion_rag.md](docs/evaluacion_rag.md) |
-| **Voice I/O at production latency** | Whisper STT 0.9s (Groq) + Kokoro ONNX TTS at RTF 0.34 on CPU only — GPU stays free for the LLM |
-| **Cost-optimized resilience** | LLM provider chain (`Groq → Ollama → Mock`) keeps the system answering when any provider fails, with $0 floor (local + mock) |
-| **Hybrid RAG with graceful degradation** | `nomic-embed-text` embeddings + keyword fallback when embedder is unavailable — lazy backfill for legacy docs. The support agent returns the fragments it cites (`citations`) |
-| **Multi-tenant from day 1** | `tenant_id` scoping in every aggregate, per-tenant API keys, per-tenant metrics |
-| **Clean Architecture** | Domain → Application → Infrastructure → Presentation. 100% of tests run offline (MockProvider + SQLite tmp, PostgreSQL 16 in CI) — no flaky CI |
-| **Verifiable quality** | One test per business rule ([docs/reglas.md](docs/reglas.md), 94 rules), golden-file parity against an independent oracle with a negative control, E2E per role against the production image, versioned OpenAPI contract |
-| **Operational maturity** | Deployable as Windows service via nssm. Alembic migrations auto-stamp pre-existing DBs at boot. Agent runs persist full trace (tokens, cost, latency, confidence, error) |
-| **Cloning + voice synthesis** | Chatterbox MIT voice cloning in isolated micro-service (separate venv with torch cu124) avoids GPU contention — auto-fallback to Kokoro if down |
-| **LLM specialization roadmap** | QLoRA fine-tune plan documented in [FINETUNE_RUNBOOK.md](FINETUNE_RUNBOOK.md): synthetic dataset → Unsloth/RunPod → GGUF export → Ollama. Specialization > scale for narrow tasks |
+| Two engines for each turn | A plain state machine, which is the default, and a LangGraph adapter. 28 scripted scenarios check that both take the same path |
+| A chain of model providers | Groq, then Ollama, then a deterministic one. The customer always gets a reply, and the tests run offline |
+| When to call a person | A separate policy decides, not the agent |
+| Several companies at once | Each one sees only its own data, with its own key |
+| Voice | Whisper, hosted by Groq, to listen. Kokoro, on an ordinary CPU, to speak |
+| Tests | [94 business rules](docs/reglas.md), each with its own. 335 tests run offline, and CI adds PostgreSQL |
 
-**By the numbers** (2026-11-25) — 6 pipeline agents · 2 interchangeable turn engines (state machine + LangGraph) · 8 use-cases · 18 API operations + webchat · 85 Python modules · ~7,900 LOC in `src/` · 329 tests in 24 suites (100% offline) · RAG eval set of 86 questions over 40 documents
+## What it isn't
 
----
+- **It hasn't served real customers.** 38 of the 40 articles are synthetic.
+- **The switch to `bge-m3` is recommended, not made.** Its 27 of 32 is without a minimum similarity. With today's minimum
+  (0.55) it would find 13 of 32, so that has to be tuned again, and every customer's vectors recomputed.
+- **No minimum similarity fully separates** what the articles cover from what they don't.
+- **WhatsApp and email are not connected.** The web chat is.
 
 ## Architecture
 
 ```mermaid
 flowchart TD
-    Web[Webchat / REST / WhatsApp adapter] -->|message| API[FastAPI Presentation]
+    Web[Webchat / REST] -->|message| API[FastAPI Presentation]
     API --> UC[Use Cases]
     UC --> Workflow[SupportWorkflowPort<br/>state machine · LangGraph adapter]
 
@@ -87,36 +103,24 @@ C4 model (context, containers, components), the support turn and the conversatio
 Groq (cloud, free tier) → Ollama (local) → MockProvider (deterministic)
 ```
 
-If all fail, workflow returns a controlled message and logs a `fallback_used` event. System never crashes due to LLM unavailability. **Pattern transferable to any LLM-dependent system** ([infrastructure/llm/fallback.py](src/callforge/infrastructure/llm/fallback.py)).
+If all of them fail, the customer gets a fixed message and a `fallback_used` event is logged ([infrastructure/llm/fallback.py](src/callforge/infrastructure/llm/fallback.py)).
 
 ---
 
-## ADN (técnica reusada de proyectos previos)
+## Quick start
 
-| Patrón | Origen | Dónde vive aquí |
-|---|---|---|
-| Agentes + workflows + eventos + trazabilidad | NexusForge AI | `agents/`, `orchestration/`, tablas `agent_runs`/`agent_events` |
-| LLM fallback chain con degradación limpia | yt-extract-service (`playbackFallback`) | `infrastructure/llm/fallback.py` |
-| Degradación a humano sin romper UX | Verificarro (manual-first) | `EscalationAgent` + `EscalationPolicy` |
-| Groq como LLM remoto barato/free | compras-cloud, yt-extract `/recommend` | `GroqProvider` |
-| Verify-before-ship con tests por fase | Spacetime Lab | `tests/` (100% offline con MockProvider) |
-| Despliegue local como Windows service | yt-extract-service | `scripts/install-windows-service.ps1` (nssm) |
+Python 3.12, the version that CI and the Docker image use.
 
----
-
-## Quick start (zero cost default)
-
-Requires Python 3.12 (the same version CI tests and the Docker image ships).
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
+```bash
+python3.12 -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
-copy .env.example .env
+cp .env.example .env
 python main.py        # http://localhost:8000/docs
 ```
 
-Without configuring anything, responds with `MockProvider`. For real answers:
+On Windows, run the lines one by one with `py -3.12 -m venv .venv`, `.venv\Scripts\activate` and `copy` instead of `cp`.
+
+With nothing configured it answers with `MockProvider`. For real answers:
 - Set `GROQ_API_KEY` in `.env` (free tier), or
 - Run Ollama locally (`ollama run llama3.1`).
 
@@ -183,7 +187,7 @@ If `API_TOKEN` is set in `.env`, add `-H "X-API-Token: <token>"` to each request
 ```bash
 pip install -r requirements-dev.txt
 ruff check .
-pytest                                   # 329 tests, offline (PostgreSQL ones skip without a database)
+pytest                                   # 335 tests, offline (PostgreSQL ones skip without a database)
 PYTHONPATH=src python -m callforge.evaluation.rag --compuerta   # RAG gate (deterministic, cached real embeddings)
 ```
 
@@ -223,8 +227,3 @@ See [ROADMAP_VOZ.md](ROADMAP_VOZ.md) and [ROADMAP_FINETUNE.md](ROADMAP_FINETUNE.
 ## License
 
 [MIT](LICENSE) © 2026 Christian Hernández Escamilla.
-
-## Author
-
-**Christian Hernández Escamilla** — AI Engineer · Multi-Agent Orchestration · Voice + LLM systems
-[GitHub](https://github.com/christianescamilla15-cell) · christianescamilla15@gmail.com
