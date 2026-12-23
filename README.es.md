@@ -37,13 +37,13 @@ al azar y cifras alteradas. Si una versión saboteada pasa, la que está mal es 
 | Cuándo llamar a una persona | Lo decide una política aparte, no el agente |
 | Varias empresas a la vez | Cada una ve sólo lo suyo, con su propia llave |
 | Voz | Whisper, que corre en Groq, para escuchar. Kokoro, en un procesador normal, para hablar |
-| Pruebas | [94 reglas de negocio](docs/reglas.md), cada una con la suya. 329 pruebas corren sin internet, y el CI agrega PostgreSQL |
+| Pruebas | [94 reglas de negocio](docs/reglas.md), cada una con la suya. 335 pruebas corren sin internet, y el CI agrega PostgreSQL |
 
 ## Lo que no es
 
 - **No ha atendido clientes reales.** 38 de los 40 artículos son sintéticos.
-- **El cambio a `bge-m3` está recomendado, no hecho.** Obliga a recalcular los vectores de cada cliente y a ajustar otra vez
-  el parecido mínimo.
+- **El cambio a `bge-m3` está recomendado, no hecho.** Sus 27 de 32 son sin parecido mínimo. Con el de hoy (0.55)
+  encontraría 13 de 32, así que hay que ajustarlo otra vez y recalcular los vectores de cada cliente.
 - **Ningún parecido mínimo separa del todo** lo que los artículos cubren de lo que no.
 - **WhatsApp y correo no están conectados.** El chat web sí.
 

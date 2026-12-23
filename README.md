@@ -36,13 +36,13 @@ search and altered figures. If a sabotaged version passes, the check itself is b
 | When to call a person | A separate policy decides, not the agent |
 | Several companies at once | Each one sees only its own data, with its own key |
 | Voice | Whisper, hosted by Groq, to listen. Kokoro, on an ordinary CPU, to speak |
-| Tests | [94 business rules](docs/reglas.md), each with its own. 329 tests run offline, and CI adds PostgreSQL |
+| Tests | [94 business rules](docs/reglas.md), each with its own. 335 tests run offline, and CI adds PostgreSQL |
 
 ## What it isn't
 
 - **It hasn't served real customers.** 38 of the 40 articles are synthetic.
-- **The switch to `bge-m3` is recommended, not made.** It means recomputing every customer's vectors and tuning the minimum
-  similarity again.
+- **The switch to `bge-m3` is recommended, not made.** Its 27 of 32 is without a minimum similarity. With today's minimum
+  (0.55) it would find 13 of 32, so that has to be tuned again, and every customer's vectors recomputed.
 - **No minimum similarity fully separates** what the articles cover from what they don't.
 - **WhatsApp and email are not connected.** The web chat is.
 
@@ -50,7 +50,7 @@ search and altered figures. If a sabotaged version passes, the check itself is b
 
 ```mermaid
 flowchart TD
-    Web[Webchat / REST / WhatsApp adapter] -->|message| API[FastAPI Presentation]
+    Web[Webchat / REST] -->|message| API[FastAPI Presentation]
     API --> UC[Use Cases]
     UC --> Workflow[SupportWorkflowPort<br/>state machine · LangGraph adapter]
 
@@ -112,11 +112,13 @@ If all of them fail, the customer gets a fixed message and a `fallback_used` eve
 Python 3.12, the version that CI and the Docker image use.
 
 ```bash
-python3.12 -m venv .venv && . .venv/bin/activate   # Windows: .venv\Scripts\activate
+python3.12 -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
 cp .env.example .env
 python main.py        # http://localhost:8000/docs
 ```
+
+On Windows, run the lines one by one with `py -3.12 -m venv .venv`, `.venv\Scripts\activate` and `copy` instead of `cp`.
 
 With nothing configured it answers with `MockProvider`. For real answers:
 - Set `GROQ_API_KEY` in `.env` (free tier), or
@@ -185,7 +187,7 @@ If `API_TOKEN` is set in `.env`, add `-H "X-API-Token: <token>"` to each request
 ```bash
 pip install -r requirements-dev.txt
 ruff check .
-pytest                                   # 329 tests, offline (PostgreSQL ones skip without a database)
+pytest                                   # 335 tests, offline (PostgreSQL ones skip without a database)
 PYTHONPATH=src python -m callforge.evaluation.rag --compuerta   # RAG gate (deterministic, cached real embeddings)
 ```
 
