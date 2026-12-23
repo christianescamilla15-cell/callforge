@@ -25,6 +25,10 @@ fallo.
 - **Dependencias e imagen:** una CVE sin arreglo o no alcanzable se exceptúa en `.trivyignore`, una por línea,
   con fecha de vencimiento (`exp:AAAA-MM-DD`) y motivo; al vencer, el CI vuelve a bloquear. La propone quien
   abre el PR y la aprueba el dueño del repositorio (CODEOWNERS) al revisarlo. Hoy: ninguna.
+- **Dependencias fuera de la imagen:** pip-audit no sabe de fechas, así que las suyas viven en
+  `.pip-audit-ignore` con el mismo formato y `herramientas/verificar_reportes.py excepciones` bloquea al vencer.
+  Hoy: cuatro avisos de orjson sin arreglo publicado, que vencen el 2027-02-01. `tests/test_dependencias.py`
+  prueba que Switchboard no llama a orjson.
 - **Análisis estático:** un falso positivo se suprime en la línea con `# nosemgrep: <regla>` y su motivo en
   el comentario de arriba (hoy cuatro: un `subprocess` con lista de argumentos sin shell, `torch.load` con
   `weights_only=True` y `torch.save` de un tensor propio en el servidor de voz, y un aviso de compatibilidad

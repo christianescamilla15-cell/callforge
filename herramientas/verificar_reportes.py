@@ -7,12 +7,14 @@ subían el paquete). Este script falla si el reporte de una herramienta no prueb
     python3 herramientas/verificar_reportes.py sbom sbom.spdx.json
     python3 herramientas/verificar_reportes.py pytest reporte.xml
     python3 herramientas/verificar_reportes.py depurar-sarif semgrep.sarif   # quita lo suprimido en el código
+    python3 herramientas/verificar_reportes.py excepciones .pip-audit-ignore  # las que siguen vigentes
 """
 from __future__ import annotations
 
 import json
 import re
 import sys
+from datetime import date
 from pathlib import Path
 
 
@@ -57,8 +59,32 @@ def depurar_sarif(ruta: Path) -> int:
     return 0
 
 
+def excepciones(ruta: Path, hoy: date) -> int:
+    """pip-audit no sabe de fechas: aquí cada excepción vence y trae su motivo, igual que en `.trivyignore`.
+    Escribe en la salida los `--ignore-vuln` vigentes; con una vencida o sin motivo no escribe nada y falla."""
+    vigentes, faltas = [], []
+    for n, linea in enumerate(ruta.read_text(encoding='utf-8').splitlines(), 1):
+        if not linea.strip() or linea.lstrip().startswith('#'):
+            continue
+        m = re.fullmatch(r'([A-Z]+-[\w-]+) exp:(\d{4}-\d{2}-\d{2})\s+# motivo: \S.*', linea.strip())
+        if not m:
+            faltas.append(f'{ruta}:{n}: se espera «ID exp:AAAA-MM-DD  # motivo: …»')
+        elif date.fromisoformat(m[2]) < hoy:
+            faltas.append(f'{ruta}:{n}: {m[1]} venció el {m[2]}: hay que volver a revisarla')
+        else:
+            vigentes.append(m[1])
+    if faltas:
+        print(*faltas, sep='\n', file=sys.stderr)
+        return 1
+    print(f'excepciones vigentes: {len(vigentes)}', file=sys.stderr)
+    print(' '.join(f'--ignore-vuln {v}' for v in vigentes))
+    return 0
+
+
 def main() -> int:
     tipo, archivo = sys.argv[1], Path(sys.argv[2])
+    if tipo == 'excepciones':
+        return excepciones(archivo, date.today())
     if tipo == 'depurar-sarif':
         return depurar_sarif(archivo)
     if not archivo.exists() or archivo.stat().st_size == 0:
