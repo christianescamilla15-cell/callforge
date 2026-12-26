@@ -9,7 +9,7 @@
     python -m callforge.evaluation.rag llm --url URL --api openai|ollama --modelo M [--juez]  # snapshot
 
 Everything the gate reads is deterministic: the keyword store, the hybrid store over the versioned
-embedding cache (real nomic-embed-text vectors), the extractive baseline and the stored LLM snapshot.
+embedding cache (real bge-m3 vectors), the extractive baseline and the stored LLM snapshot.
 Top-k and the similarity floor come from the production defaults in `Settings`.
 """
 from __future__ import annotations
@@ -63,7 +63,7 @@ TOP_K: int = _DEFAULTS["knowledge_top_k"].default
 MIN_SIMILARITY: float = _DEFAULTS["knowledge_min_similarity"].default
 EMBEDDING_MODEL: str = _DEFAULTS["embedding_model"].default
 EMBEDDINGS = DATA_DIR / "embeddings" / f"{EMBEDDING_MODEL}.json"
-CANDIDATES = DATA_DIR / "embeddings" / "candidatos"  # other embedders, measured for reference (not gated)
+CANDIDATES = DATA_DIR / "embeddings" / "candidatos"  # other embedders, for reference (not gated)
 DEPTH = 10  # MRR looks this deep
 
 SABOTAGES = ("embeddings_barajados", "recuperador_azar", "respuestas_alteradas")
@@ -85,10 +85,10 @@ class InMemoryKnowledgeRepository(KnowledgeRepository):
     def list_all(self) -> list[KnowledgeDocument]:
         return list(self._documents)
 
-    def update_embedding(self, document_id: str, embedding: list[float]) -> None:
+    def update_embedding(self, document_id: str, embedding: list[float], model: str) -> None:
         for document in self._documents:
             if document.id == document_id:
-                document.embedding = embedding
+                document.embedding, document.embedding_model = embedding, model
 
 
 class RandomRetriever:
@@ -341,7 +341,7 @@ def run_evaluation(eval_set: EvalSet | None = None, embedder: CachedEmbeddingPro
         if tamper:
             answers = {qid: (tamper(a), shown) for qid, (a, shown) in answers.items()}
         entry = evaluate_answers(eval_set, answers)
-        entry["modelo"] = data["modelo"]
+        entry["modelo"], entry["modelo_embeddings"] = data["modelo"], data["modelo_embeddings"]
         if (judge := judge_summary(eval_set, data)) is not None:
             entry["juez"] = judge
         results["respuestas"][f"llm_{path.stem}"] = entry
@@ -409,7 +409,7 @@ def render_block(results: dict, controls: dict[str, dict]) -> str:
         if name in names:
             return names[name]
         floor = "sin piso" if name.endswith("_sin_piso") else f"piso {MIN_SIMILARITY}"
-        return f"Candidato `{entry['modelo']}`, {floor} (referencia)"
+        return f"Otro modelo, `{entry['modelo']}`, {floor} (referencia)"
 
     rows = [(label(n, r), r) for n, r in results["recuperacion"].items()]
     rows += [(f"Control: {SABOTAGE_LABELS[n]}", c["recuperacion"]["hibrido"]) for n, c in controls.items()
@@ -437,7 +437,8 @@ def render_block(results: dict, controls: dict[str, dict]) -> str:
               answers_header, "|---|---|---|---|---|---|---|---|---|---|---|"]
     answer_names = {"extractivo_hibrido": "Extractivo sobre el híbrido",
                     "extractivo_palabras": "Extractivo sobre palabras clave"}
-    answer_rows = [(answer_names.get(n, f"LLM `{r.get('modelo', n)}` sobre el híbrido"), r)
+    answer_rows = [(answer_names.get(n, f"LLM `{r.get('modelo', n)}` sobre lo que encontró "
+                                        f"`{r.get('modelo_embeddings')}`"), r)
                    for n, r in results["respuestas"].items()]
     if "respuestas_alteradas" in controls:
         answer_rows.append((f"Control: {SABOTAGE_LABELS['respuestas_alteradas']} (extractivo)",
@@ -507,10 +508,10 @@ class OpenAICompatibleEmbeddings(EmbeddingProvider):
     name = "openai"
 
     def __init__(self, base_url: str, model: str, timeout: float = 120.0) -> None:
-        self._url, self._model, self._timeout = base_url.rstrip("/"), model, timeout
+        self._url, self.model, self._timeout = base_url.rstrip("/"), model, timeout
 
     def embed(self, texts: list[str]) -> list[list[float]]:
-        response = httpx.post(f"{self._url}/v1/embeddings", json={"model": self._model, "input": texts},
+        response = httpx.post(f"{self._url}/v1/embeddings", json={"model": self.model, "input": texts},
                               timeout=self._timeout)
         response.raise_for_status()
         return [d["embedding"] for d in sorted(response.json()["data"], key=lambda d: d["index"])]
@@ -556,7 +557,8 @@ async def produce_snapshot(llm, model: str, engine: str, with_judge: bool,
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({
         "modelo": model, "motor": engine, "juez": model if with_judge else None,
-        "generado": datetime.now(UTC).strftime("%Y-%m-%d"), "recuperador": "hibrido", "top_k": TOP_K,
+        "generado": datetime.now(UTC).strftime("%Y-%m-%d"), "recuperador": "hibrido",
+        "modelo_embeddings": EMBEDDING_MODEL, "top_k": TOP_K,
         "conjunto": eval_set.version, "respuestas": records,
     }, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     return path

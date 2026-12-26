@@ -2,7 +2,7 @@
 
 Lo que se cuida y cómo se demuestra que la prueba no es de adorno:
 * el conjunto es consistente (fuentes que existen, hechos clave textuales en su fuente, todo documento usado);
-* el caché de embeddings (vectores reales de nomic-embed-text) cubre cada texto: un faltante degradaría el
+* el caché de embeddings (vectores reales de bge-m3) cubre cada texto: un faltante degradaría el
   híbrido a palabras clave EN SILENCIO, así que la corrida cuenta los fallos y la compuerta los rechaza;
 * cada métrica se prueba con casos calculados a mano (no copiando su fórmula);
 * la compuerta pasa con la medición real y FALLA con cada sabotaje: embeddings barajados, recuperador al azar
@@ -102,8 +102,8 @@ def test_la_validacion_detecta_un_conjunto_roto(conjunto):
 
 def test_el_cache_es_del_modelo_de_produccion_y_cubre_cada_texto(conjunto):
     cache = CachedEmbeddingProvider(rag.EMBEDDINGS)
-    assert cache.model == Settings.model_fields["embedding_model"].default == "nomic-embed-text"
-    assert cache.dimensions == 768
+    assert cache.model == Settings.model_fields["embedding_model"].default == "bge-m3"
+    assert cache.dimensions == 1024
     textos = [d.fragment for d in conjunto.documents] + [q.text for q in conjunto.questions]
     assert [t for t in textos if t not in cache] == []
 

@@ -121,9 +121,11 @@ Mock**. Ver [ADR 0002](adr/0002-cadena-de-proveedores-llm.md).
 |---|---|---|
 | K1 | Búsqueda por palabras: el más relevante primero, sin importar acentos; sin coincidencias, vacío | `tests/test_knowledge.py::test_retrieval_ranks_relevant_document_first`, `tests/test_knowledge.py::test_retrieval_handles_accents`, `tests/test_knowledge.py::test_retrieval_returns_empty_for_unrelated_query` |
 | K2 | Con embeddings rankea por significado y filtra bajo `KNOWLEDGE_MIN_SIMILARITY` | `tests/test_knowledge.py::test_hybrid_store_ranks_by_meaning_without_shared_words`, `tests/test_knowledge.py::test_hybrid_store_filters_below_min_similarity` |
-| K3 | Embedder caído, ausente o de otro modelo (dimensiones distintas): cae a búsqueda por palabras | `tests/test_knowledge.py::test_hybrid_store_falls_back_to_keyword_when_embedder_fails`, `tests/test_knowledge.py::test_hybrid_store_without_embedder_uses_keyword`, `tests/test_knowledge.py::test_hybrid_store_with_vectors_of_another_model_falls_back_to_keyword` |
-| K4 | Los documentos sin embedding se rellenan y persisten en la primera búsqueda | `tests/test_knowledge.py::test_hybrid_store_backfills_missing_embeddings` |
+| K3 | Embedder caído o ausente: cae a búsqueda por palabras | `tests/test_knowledge.py::test_hybrid_store_falls_back_to_keyword_when_embedder_fails`, `tests/test_knowledge.py::test_hybrid_store_without_embedder_uses_keyword` |
+| K4 | Los documentos sin vector se calculan y se guardan al buscar, de 16 en 16; mientras falte alguno, la búsqueda va por palabras | `tests/test_knowledge.py::test_hybrid_store_backfills_missing_embeddings`, `tests/test_knowledge.py::test_until_every_document_has_its_vector_the_search_goes_by_keywords` |
 | K5 | La carga por API crea el documento | `tests/test_knowledge.py::test_knowledge_endpoint_creates_document` |
+| K6 | Cada vector guarda qué modelo lo hizo; uno de otro modelo se calcula otra vez antes de compararlo, aunque mida lo mismo | `tests/test_knowledge.py::test_vectors_of_another_model_are_computed_again_before_they_rank` |
+| K7 | `callforge.reembed` recalcula la base de todas las empresas; si el modelo se cae, dice cuántos faltan y conserva lo hecho | `tests/test_recalcular_vectores.py::test_recalcula_todas_las_empresas_y_la_segunda_vez_no_hace_nada`, `tests/test_recalcular_vectores.py::test_si_el_modelo_se_cae_dice_que_falta_y_conserva_lo_hecho` |
 
 ## 9. Persistencia y migraciones · `infrastructure/database.py`, `migrations/`
 
@@ -134,6 +136,7 @@ Mock**. Ver [ADR 0002](adr/0002-cadena-de-proveedores-llm.md).
 | M3 | 0006 retira la tabla del modo companion; su downgrade la recrea igual que 0005 (upgrade → downgrade → upgrade) | `tests/test_migrations.py::test_head_no_longer_has_the_companion_table`, `tests/test_migrations.py::test_companion_drop_round_trips_upgrade_downgrade_upgrade`, `tests/test_postgres.py::test_postgres_migra_a_head_y_la_0006_va_y_vuelve` |
 | M4 | El histórico que nombra un agente retirado se lee (agente vacío) sin tumbar la conversación | `tests/test_migrations.py::test_history_naming_a_retired_agent_still_reads` |
 | M5 | Todo funciona igual en PostgreSQL 16 (caso completo y aislamiento) | `tests/test_postgres.py::test_postgres_caso_completo_y_aislamiento_por_tenant` |
+| M7 | 0007 conserva los vectores anteriores sin nombre de modelo; su downgrade quita la columna | `tests/test_migrations.py::test_vectors_from_before_0007_are_kept_without_a_model` |
 | M6 | Listados filtran por estado y paginan | `tests/test_audit_fixes.py::test_list_conversations_with_filter_and_pagination` |
 
 ## 10. Voz · `infrastructure/voice/`, `presentation/api/routes/voice.py`

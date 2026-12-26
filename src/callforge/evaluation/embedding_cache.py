@@ -1,6 +1,6 @@
 """Versioned embedding cache: real embedder vectors, replayed offline in the CI.
 
-The production embedder (nomic-embed-text via Ollama) is not available in the CI, so the vectors of
+The production embedder (bge-m3 via Ollama) is not available in the CI, so the vectors of
 every corpus fragment and every question are computed once with the real model and stored in
 `evaluacion/rag/embeddings/<model>.json` (float16, little endian, base64). The key is
 sha256(model + text): a vector computed with another model, or for an edited text, is a MISS, and a
@@ -74,7 +74,7 @@ class ShuffledEmbeddingProvider(EmbeddingProvider):
     name = "shuffled"
 
     def __init__(self, inner: EmbeddingProvider, documents: Iterable[str], seed: int = 7) -> None:
-        self._inner = inner
+        self._inner, self.model = inner, inner.model
         texts = list(documents)
         shuffled = texts[:]
         rng = random.Random(seed)

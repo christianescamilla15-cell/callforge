@@ -15,7 +15,7 @@ from callforge.evaluation import own, rag
 from callforge.evaluation.dataset import load_eval_set
 from callforge.evaluation.embedding_cache import CachedEmbeddingProvider
 
-GUARDADOS = {"nomic-embed-text": rag.EMBEDDINGS, "bge-m3": rag.CANDIDATES / "bge-m3.json"}
+GUARDADOS = {"bge-m3": rag.EMBEDDINGS, "nomic-embed-text": rag.CANDIDATES / "nomic-embed-text.json"}
 
 
 def guardado(modelo: str) -> CachedEmbeddingProvider:
@@ -59,7 +59,8 @@ def test_con_el_conjunto_versionado_da_las_cifras_del_informe(tmp_path, capsys):
         return int(renglon.removeprefix(nombre).split(f" de {con_respuesta}")[0])
 
     for modelo in GUARDADOS:
-        for nombre, minimo in ((modelo, -1.0), (f"{modelo}, similitud mínima 0.55", 0.55)):
+        con_minimo = f"{modelo}, similitud mínima {rag.MIN_SIMILARITY}"
+        for nombre, minimo in ((modelo, -1.0), (con_minimo, rag.MIN_SIMILARITY)):
             informe = rag.evaluate_retrieval(rag.build_store(conjunto, guardado(modelo), minimo), conjunto)
             assert aciertos(nombre) == round(informe["resumen"][f"hit@{rag.TOP_K}"] * con_respuesta)
             if nombre == "bge-m3":

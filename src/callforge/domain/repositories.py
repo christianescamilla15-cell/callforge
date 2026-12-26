@@ -90,7 +90,8 @@ class KnowledgeRepository(ABC):
     def list_all(self) -> list[KnowledgeDocument]: ...
 
     @abstractmethod
-    def update_embedding(self, document_id: str, embedding: list[float]) -> None: ...
+    def update_embedding(self, document_id: str, embedding: list[float], model: str) -> None:
+        """Guarda el vector junto con el modelo que lo hizo: vectores de dos modelos no se comparan."""
 
 
 class ResolutionRepository(ABC):

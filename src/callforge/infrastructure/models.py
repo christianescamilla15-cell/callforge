@@ -145,6 +145,7 @@ class KnowledgeDocumentModel(Base):
     category: Mapped[str | None] = mapped_column(String(128), nullable=True)
     tags: Mapped[str] = mapped_column(Text, default="[]")  # JSON array
     embedding: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON float array
+    embedding_model: Mapped[str | None] = mapped_column(String(128), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 

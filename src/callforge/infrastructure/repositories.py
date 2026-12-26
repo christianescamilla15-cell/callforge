@@ -327,6 +327,7 @@ class SqlKnowledgeRepository(KnowledgeRepository):
                 category=document.category,
                 tags=json.dumps(document.tags),
                 embedding=json.dumps(document.embedding) if document.embedding else None,
+                embedding_model=document.embedding_model,
                 created_at=document.created_at,
             )
         )
@@ -346,15 +347,17 @@ class SqlKnowledgeRepository(KnowledgeRepository):
                 category=r.category,
                 tags=json.loads(r.tags or "[]"),
                 embedding=json.loads(r.embedding) if r.embedding else None,
+                embedding_model=r.embedding_model,
                 created_at=r.created_at,
             )
             for r in rows
         ]
 
-    def update_embedding(self, document_id: str, embedding: list[float]) -> None:
+    def update_embedding(self, document_id: str, embedding: list[float], model: str) -> None:
         row = self._s.get(m.KnowledgeDocumentModel, document_id)
         if row is not None:
             row.embedding = json.dumps(embedding)
+            row.embedding_model = model
 
 
 class SqlResolutionRepository(ResolutionRepository):

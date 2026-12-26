@@ -153,6 +153,7 @@ class KnowledgeDocument:
     category: str | None = None
     tags: list[str] = field(default_factory=list)
     embedding: list[float] | None = None
+    embedding_model: str | None = None  # which model made it: vectors of two models don't compare
     id: str = field(default_factory=new_id)
     tenant_id: str = DEFAULT_TENANT_ID
     created_at: datetime = field(default_factory=utcnow)

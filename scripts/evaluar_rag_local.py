@@ -2,12 +2,12 @@
 
 Manual (never in the CI): needs `pip install llama-cpp-python` and two GGUF files.
 
-    PYTHONPATH=src python scripts/evaluar_rag_local.py embeddings --gguf nomic-embed-text-v1.5.f16.gguf
+    PYTHONPATH=src python scripts/evaluar_rag_local.py embeddings --gguf bge-m3-F16.gguf
     PYTHONPATH=src python scripts/evaluar_rag_local.py llm --gguf qwen2.5-1.5b-instruct-q4_k_m.gguf \\
         --modelo qwen2.5-1.5b-instruct-q4_k_m --juez
 
-`embeddings` rewrites evaluacion/rag/embeddings/nomic-embed-text.json with the same model Ollama serves as
-`nomic-embed-text` (nomic-embed-text-v1.5, f16 GGUF). `llm` answers every question with the production
+`embeddings` rewrites evaluacion/rag/embeddings/bge-m3.json with the same model Ollama serves as `bge-m3`;
+`--candidato` measures another one, for reference. `llm` answers every question with the production
 SupportAgent prompt over the hybrid retriever and, with --juez, asks the same small model for a per-claim
 grounding verdict; the snapshot lands in evaluacion/rag/respuestas/. With Ollama available, the HTTP
 subcommands of `python -m callforge.evaluation.rag` do the same against the real server.
@@ -68,8 +68,8 @@ def main() -> None:
     sub = parser.add_subparsers(dest="comando", required=True)
     emb = sub.add_parser("embeddings")
     emb.add_argument("--gguf", required=True)
-    emb.add_argument("--candidato", help="embedder candidato (p. ej. bge-m3): se mide como referencia en "
-                                          "evaluacion/rag/embeddings/candidatos/, sin compuerta")
+    emb.add_argument("--candidato", help="otro embedder (p. ej. nomic-embed-text): se mide como referencia "
+                                          "en evaluacion/rag/embeddings/candidatos/, sin compuerta")
     llm = sub.add_parser("llm")
     llm.add_argument("--gguf", required=True)
     llm.add_argument("--modelo", required=True)
