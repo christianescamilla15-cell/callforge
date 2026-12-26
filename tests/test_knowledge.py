@@ -3,6 +3,7 @@ import pytest
 from callforge.domain.entities import KnowledgeDocument
 from callforge.infrastructure.knowledge.embeddings import EmbeddingProvider
 from callforge.infrastructure.knowledge.store import (
+    BATCH,
     HybridKnowledgeStore,
     KeywordKnowledgeStore,
 )
@@ -19,17 +20,18 @@ class InMemoryKnowledgeRepo:
     def list_all(self):
         return list(self.docs)
 
-    def update_embedding(self, document_id, embedding):
+    def update_embedding(self, document_id, embedding, model):
         self.embedding_updates.append(document_id)
         for doc in self.docs:
             if doc.id == document_id:
-                doc.embedding = embedding
+                doc.embedding, doc.embedding_model = embedding, model
 
 
 class TopicFakeEmbedder(EmbeddingProvider):
     """Deterministic embedder: dim0 = connectivity topic, dim1 = billing topic."""
 
     name = "fake"
+    model = "temas"
 
     TOPICS = (
         ("internet", "modem", "router", "conexion", "red", "luz", "conectividad"),
@@ -129,23 +131,42 @@ def test_hybrid_store_falls_back_to_keyword_when_embedder_fails():
     assert results[0].title == "Como reiniciar el modem"
 
 
-def test_hybrid_store_with_vectors_of_another_model_falls_back_to_keyword():
-    """Documentos embebidos con un modelo de 2 dimensiones y una consulta con uno de 3 (se cambió
-    EMBEDDING_MODEL): el coseno no puntúa un producto truncado, falla, y la búsqueda cae a palabras."""
+class OtroModelo(TopicFakeEmbedder):
+    """Las mismas dimensiones que `TopicFakeEmbedder`, pero cada una quiere decir otra cosa."""
 
-    class OtroModelo(EmbeddingProvider):
-        name = "otro"
+    model = "otro"
 
-        def embed(self, texts):
-            return [[0.1, 0.2, 0.3] for _ in texts]
+    def embed(self, texts):
+        return [vector[::-1] for vector in super().embed(texts)]
 
+
+def test_vectors_of_another_model_are_computed_again_before_they_rank():
+    """Se cambió EMBEDDING_MODEL. Del mismo tamaño, el coseno de dos modelos sale sin error y sin sentido:
+    lo que decide es el nombre del modelo guardado con cada vector, no sus dimensiones."""
     repo = InMemoryKnowledgeRepo()
-    repo.add(KnowledgeDocument(title="Como reiniciar el modem", content="Desconecta el modem.",
-                               embedding=[1.0, 0.0]))
-    repo.add(KnowledgeDocument(title="Pagos", content="factura y recargo", embedding=[0.0, 1.0]))
-    store = HybridKnowledgeStore(repo, embedder=OtroModelo(), min_similarity=0.0)
-    results = store.search("reiniciar el modem")
-    assert [r.title for r in results] == ["Como reiniciar el modem"]
+    viejo = HybridKnowledgeStore(repo, embedder=OtroModelo(), min_similarity=0.3)
+    viejo.add(KnowledgeDocument(title="Conectividad", content="luz del router y la red"))
+    viejo.add(KnowledgeDocument(title="Pagos", content="cobro y recargo de tu factura"))
+
+    nuevo = HybridKnowledgeStore(repo, embedder=TopicFakeEmbedder(), min_similarity=0.3)
+    assert [r.title for r in nuevo.search("mi modem de internet")] == ["Conectividad"]
+    assert [d.embedding_model for d in repo.docs] == ["temas", "temas"]
+
+
+def test_until_every_document_has_its_vector_the_search_goes_by_keywords():
+    """Un ranking a medias escondería lo que falta. Cada búsqueda calcula una tanda, no toda la base."""
+    repo = InMemoryKnowledgeRepo()
+    for i in range(BATCH + 1):
+        repo.add(KnowledgeDocument(title=f"Pagos {i}", content="cobro y recargo"))
+    repo.docs[-1].title = "Router"  # queda fuera de la primera tanda
+    store = HybridKnowledgeStore(repo, embedder=TopicFakeEmbedder(), min_similarity=0.0)
+
+    assert [r.title for r in store.search("router")] == ["Router"]  # por palabras
+    assert len(repo.embedding_updates) == BATCH
+    store.search("router")
+    assert len(repo.embedding_updates) == BATCH + 1
+    store.search("router")
+    assert len(repo.embedding_updates) == BATCH + 1
 
 
 def test_hybrid_store_backfills_missing_embeddings():

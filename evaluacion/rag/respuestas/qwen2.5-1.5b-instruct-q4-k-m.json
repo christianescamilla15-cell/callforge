@@ -4,6 +4,7 @@
  "juez": "qwen2.5-1.5b-instruct-q4_k_m",
  "generado": "2026-11-25",
  "recuperador": "hibrido",
+ "modelo_embeddings": "nomic-embed-text",
  "top_k": 3,
  "conjunto": "2026-11-25/2026-11-25",
  "respuestas": [

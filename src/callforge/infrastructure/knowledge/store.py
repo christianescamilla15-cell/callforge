@@ -2,9 +2,11 @@
 
 Two implementations:
 - KeywordKnowledgeStore: zero-dependency accent-stripped token overlap.
-- HybridKnowledgeStore: local embeddings (cosine) with lazy backfill for
-  documents ingested before embeddings existed, falling back to keyword
-  search whenever the embedder is unavailable.
+- HybridKnowledgeStore: local embeddings (cosine), falling back to keyword
+  search whenever the embedder is unavailable. Documents without a vector, or
+  with one from another model, are embedded a few per search; until all of them
+  are done it searches by keywords, because half a ranking would hide the rest.
+  `callforge.reembed` does them all at once.
 """
 from __future__ import annotations
 
@@ -19,6 +21,8 @@ from callforge.domain.repositories import KnowledgeRepository
 from callforge.infrastructure.knowledge.embeddings import EmbeddingProvider
 
 logger = logging.getLogger(__name__)
+
+BATCH = 16  # documents embedded per call; a customer is waiting for the answer
 
 _TOKEN_RE = re.compile(r"[a-z0-9]+")
 _STOPWORDS = {
@@ -98,7 +102,7 @@ class HybridKnowledgeStore:
         self,
         repository: KnowledgeRepository,
         embedder: EmbeddingProvider | None = None,
-        min_similarity: float = 0.55,
+        min_similarity: float = 0.40,
     ) -> None:
         self._repo = repository
         self._embedder = embedder
@@ -109,6 +113,7 @@ class HybridKnowledgeStore:
         if self._embedder is not None:
             try:
                 document.embedding = self._embedder.embed([_embedding_text(document)])[0]
+                document.embedding_model = self._embedder.model
             except Exception as exc:  # noqa: BLE001 - ingest must not fail on embedder
                 logger.warning("Embedding at ingest failed (%s); stored without it", exc)
         self._repo.add(document)
@@ -122,27 +127,34 @@ class HybridKnowledgeStore:
             logger.warning("Vector search failed (%s); keyword fallback", exc)
             return self._keyword.search(query, top_k)
 
+    def embed_pending(self, documents: list[KnowledgeDocument] | None = None) -> int:
+        """Embed (and persist) one batch of the documents that lack a vector of this
+        model. Returns how many are left. An embedder error goes to the caller."""
+        if documents is None:
+            documents = self._repo.list_all()
+        model = self._embedder.model
+        pending = [d for d in documents if not d.embedding or d.embedding_model != model]
+        batch = pending[:BATCH]
+        if batch:
+            vectors = self._embedder.embed([_embedding_text(d) for d in batch])
+            for doc, vector in zip(batch, vectors, strict=True):
+                doc.embedding, doc.embedding_model = vector, model
+                self._repo.update_embedding(doc.id, vector, model)
+        return len(pending) - len(batch)
+
     def _vector_search(self, query: str, top_k: int) -> list[KnowledgeSnippet]:
         documents = self._repo.list_all()
         if not documents:
             return []
 
-        # Lazy backfill: embed (and persist) documents ingested before
-        # embeddings existed, so old knowledge participates in ranking.
-        missing = [d for d in documents if not d.embedding]
-        if missing:
-            vectors = self._embedder.embed([_embedding_text(d) for d in missing])
-            for doc, vector in zip(missing, vectors, strict=True):
-                doc.embedding = vector
-                self._repo.update_embedding(doc.id, vector)
+        if pending := self.embed_pending(documents):
+            logger.warning("%d documents still without a vector of %s; keyword search meanwhile",
+                           pending, self._embedder.model)
+            return self._keyword.search(query, top_k)
 
         query_vector = self._embedder.embed([query])[0]
         scored = sorted(
-            (
-                (_cosine(query_vector, d.embedding), d)
-                for d in documents
-                if d.embedding
-            ),
+            ((_cosine(query_vector, d.embedding), d) for d in documents),
             key=lambda pair: pair[0],
             reverse=True,
         )

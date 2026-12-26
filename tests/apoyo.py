@@ -77,7 +77,7 @@ class RepoConocimientoEnMemoria:
     def list_all(self):
         return list(self.documentos)
 
-    def update_embedding(self, document_id, embedding) -> None:  # pragma: no cover - sin embeddings
+    def update_embedding(self, document_id, embedding, model) -> None:  # pragma: no cover - sin embeddings
         pass
 
 

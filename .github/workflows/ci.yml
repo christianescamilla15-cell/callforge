@@ -79,7 +79,7 @@ jobs:
           python3 tests/golden/generar_golden.py --revisar
           python3 herramientas/exportar_openapi.py --revisar
       # Evaluación del RAG (docs/evaluacion_rag.md): sólo métricas deterministas sobre el conjunto versionado y los
-      # vectores reales de nomic-embed-text en caché (sin red, sin LLM). La compuerta no es de adorno: con los
+      # vectores reales de bge-m3 en caché (sin red, sin LLM). La compuerta no es de adorno: con los
       # embeddings barajados DEBE fallar, y el informe versionado debe traer exactamente las cifras medidas.
       - name: compuerta del RAG (umbrales medidos en evaluacion/rag/compuerta.json)
         if: matrix.bd == 'sqlite'

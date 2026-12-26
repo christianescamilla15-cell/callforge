@@ -8,7 +8,7 @@ de esa sección está escrita a mano.
 ## 1. Qué se evalúa
 
 El turno de soporte busca en la base de conocimiento del tenant (`HybridKnowledgeStore`: embeddings
-`nomic-embed-text` con coseno y piso de similitud 0.55; si el embedder falla, palabras clave) y le pasa los 3
+`bge-m3` con coseno y piso de similitud 0.40; si el embedder falla, palabras clave) y le pasa los 3
 mejores fragmentos al `SupportAgent`, que debe responder SÓLO con ellos y, desde este cambio, devolver en
 `citations` los números de los fragmentos que respaldan su respuesta. Se mide:
 
@@ -38,7 +38,7 @@ mejores fragmentos al `SupportAgent`, que debe responder SÓLO con ellos y, desd
   **paráfrasis** (lo mismo con otras palabras: «el aparatito del wifi»; casi sin palabras de contenido en común
   con su fuente: el traslape medido está en la sección 4), 14 **multi** (necesitan dos documentos) y 8 **fuera
   de dominio** (la base no tiene la respuesta: lo correcto es abstenerse).
-- `embeddings/nomic-embed-text.json`: los vectores reales de cada fragmento y cada pregunta (float16, llave
+- `embeddings/bge-m3.json`: los vectores reales de cada fragmento y cada pregunta (float16, llave
   `sha256(modelo + texto)`), para que el CI mida el híbrido sin red. Un texto editado o de otro modelo es un
   fallo de caché, y como el híbrido degradaría EN SILENCIO a palabras clave, la corrida los cuenta y la
   compuerta rechaza cualquier fallo.
@@ -50,9 +50,9 @@ documento usado como fuente) y demuestra que el validador detecta uno roto.
 
 ### De dónde salen los vectores
 
-En esta máquina no hay Ollama, así que los vectores se calcularon con **el mismo modelo que Ollama sirve como
-`nomic-embed-text`** (nomic-embed-text-v1.5, pesos f16 en GGUF) con `llama-cpp-python` en proceso
-(`scripts/evaluar_rag_local.py embeddings`). Comprobación de equivalencia: los cuatro pares del sondeo en vivo
+En esta máquina no hay Ollama, así que los vectores se calcularon con `llama-cpp-python` en proceso
+(`scripts/evaluar_rag_local.py embeddings`) y los mismos modelos que sirve Ollama. La equivalencia se comprobó
+con `nomic-embed-text` (nomic-embed-text-v1.5, pesos f16 en GGUF): los cuatro pares del sondeo en vivo
 contra Ollama que calibró el piso en junio (`scripts/probe_embeddings.py`, «relevantes ~0.7+, no relacionados
 ~0.45–0.52») dan aquí 0.732 (internet ↔ módem), 0.500, 0.509 y 0.460. Con Ollama disponible, el mismo caché se
 regenera contra el servidor real: `python -m callforge.evaluation.rag embeddings --url http://localhost:11434
@@ -69,43 +69,43 @@ PYTHONPATH=src python -m callforge.evaluation.rag --informe             # reescr
 PYTHONPATH=src python scripts/evaluar_rag_local.py llm --gguf <modelo.gguf> --modelo <nombre> --juez
 ```
 
-Top-k (3) y piso (0.55) se leen de los valores por omisión de `Settings`: la evaluación mide la configuración
+Top-k (3) y piso (0.40) se leen de los valores por omisión de `Settings`: la evaluación mide la configuración
 de producción, no una copia.
 
 ## 4. Resultados
 
 <!-- metricas:inicio -->
 
-Conjunto `2026-11-25/2026-11-25`: 40 documentos, 86 preguntas (32 literales, 32 paráfrasis, 14 multi, 8 fuera de dominio); raíces de contenido que comparte una pregunta con su fuente, en promedio: literales 4.72, paráfrasis 0.34, multi 5.5. top-k = 3, piso de similitud = 0.55, embeddings `nomic-embed-text` (llama-cpp-python 0.3.38 (CPU, en proceso) · nomic-embed-text-v1.5.f16.gguf).
+Conjunto `2026-11-25/2026-11-25`: 40 documentos, 86 preguntas (32 literales, 32 paráfrasis, 14 multi, 8 fuera de dominio); raíces de contenido que comparte una pregunta con su fuente, en promedio: literales 4.72, paráfrasis 0.34, multi 5.5. top-k = 3, piso de similitud = 0.4, embeddings `bge-m3` (llama-cpp-python 0.3.38 (CPU, en proceso) · bge-m3-FP16.gguf).
 
 **Recuperación** (preguntas con respuesta; la abstención es sobre las de fuera de dominio)
 
 | Recuperador | hit@1 | hit@3 | hit@5 | MRR@10 | cobertura de citas@3 | sin resultados | hit@3 literal | hit@3 paráfrasis | hit@3 multi | abstención fuera de dominio |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Palabras clave (caída) | 51.3 % | 56.4 % | 59.0 % | 0.542 | 55.1 % | 2.6 % | 100.0 % | 0.0 % | 85.7 % | 0.0 % |
-| Híbrido (embeddings, piso 0.55) | 59.0 % | 64.1 % | 69.2 % | 0.636 | 62.8 % | 0.0 % | 100.0 % | 15.6 % | 92.9 % | 12.5 % |
-| Embeddings sin piso (referencia) | 59.0 % | 64.1 % | 69.2 % | 0.636 | 62.8 % | 0.0 % | 100.0 % | 15.6 % | 92.9 % | 0.0 % |
-| Fusión RRF palabras + embeddings (referencia) | 52.6 % | 59.0 % | 60.3 % | 0.563 | 57.0 % | 0.0 % | 100.0 % | 0.0 % | 100.0 % | 0.0 % |
-| Candidato `bge-m3`, sin piso (referencia) | 79.5 % | 93.6 % | 98.7 % | 0.872 | 92.3 % | 0.0 % | 100.0 % | 84.4 % | 100.0 % | 0.0 % |
-| Candidato `bge-m3`, piso 0.55 (referencia) | 70.5 % | 75.6 % | 76.9 % | 0.733 | 74.4 % | 19.2 % | 100.0 % | 40.6 % | 100.0 % | 75.0 % |
-| Control: embeddings barajados | 3.9 % | 10.3 % | 17.9 % | 0.099 | 9.6 % | 0.0 % | 3.1 % | 18.8 % | 7.1 % | 12.5 % |
+| Híbrido (embeddings, piso 0.4) | 79.5 % | 93.6 % | 98.7 % | 0.872 | 92.3 % | 0.0 % | 100.0 % | 84.4 % | 100.0 % | 25.0 % |
+| Embeddings sin piso (referencia) | 79.5 % | 93.6 % | 98.7 % | 0.872 | 92.3 % | 0.0 % | 100.0 % | 84.4 % | 100.0 % | 0.0 % |
+| Fusión RRF palabras + embeddings (referencia) | 60.3 % | 62.8 % | 68.0 % | 0.634 | 61.5 % | 0.0 % | 100.0 % | 9.4 % | 100.0 % | 0.0 % |
+| Otro modelo, `nomic-embed-text`, sin piso (referencia) | 59.0 % | 64.1 % | 69.2 % | 0.636 | 62.8 % | 0.0 % | 100.0 % | 15.6 % | 92.9 % | 0.0 % |
+| Otro modelo, `nomic-embed-text`, piso 0.4 (referencia) | 59.0 % | 64.1 % | 69.2 % | 0.636 | 62.8 % | 0.0 % | 100.0 % | 15.6 % | 92.9 % | 0.0 % |
+| Control: embeddings barajados | 3.9 % | 3.9 % | 10.3 % | 0.082 | 3.2 % | 0.0 % | 0.0 % | 6.2 % | 7.1 % | 25.0 % |
 | Control: recuperador al azar | 1.3 % | 10.3 % | 14.1 % | 0.072 | 8.3 % | 0.0 % | 6.2 % | 9.4 % | 21.4 % | 0.0 % |
 
 **¿Dónde podría cortar un piso de similitud?** (mejor coseno de cada pregunta, sin piso)
 
 | Embeddings | mínimo con respuesta | mediana con respuesta | máximo fuera de dominio |
 |---|---|---|---|
-| `nomic-embed-text` | 0.561 | 0.734 | 0.718 |
 | `bge-m3` | 0.439 | 0.673 | 0.629 |
+| `nomic-embed-text` | 0.561 | 0.734 | 0.718 |
 
 **Respuestas** (fidelidad y citas verificadas sin LLM contra los fragmentos citados)
 
 | Generador | fidelidad | respuestas 100 % fieles | con cita válida | cita la fuente esperada | hechos clave | F1 vs. referencia | abstención fuera de dominio | abstención indebida | citas fantasma | afirmaciones con cifra sin respaldo |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Extractivo sobre el híbrido | 100.0 % | 100.0 % | 100.0 % | 60.3 % | 48.1 % | 31.8 % | 12.5 % | 0.0 % | 0 | 0 de 163 |
+| Extractivo sobre el híbrido | 100.0 % | 100.0 % | 100.0 % | 74.4 % | 55.1 % | 36.2 % | 25.0 % | 0.0 % | 0 | 0 de 162 |
 | Extractivo sobre palabras clave | 100.0 % | 100.0 % | 100.0 % | 56.4 % | 42.3 % | 28.6 % | 0.0 % | 2.6 % | 0 | 0 de 159 |
-| LLM `qwen2.5-1.5b-instruct-q4_k_m` sobre el híbrido | 61.1 % | 51.9 % | 96.2 % | 55.1 % | 48.1 % | 39.9 % | 37.5 % | 0.0 % | 0 | 13 de 198 |
-| Control: cifras alteradas (extractivo) | 40.4 % | 11.5 % | 100.0 % | 60.3 % | 9.6 % | 27.4 % | 12.5 % | 0.0 % | 0 | 97 de 163 |
+| LLM `qwen2.5-1.5b-instruct-q4_k_m` sobre lo que encontró `nomic-embed-text` | 61.1 % | 51.9 % | 96.2 % | 55.1 % | 48.1 % | 39.9 % | 37.5 % | 0.0 % | 0 | 13 de 198 |
+| Control: cifras alteradas (extractivo) | 38.5 % | 12.8 % | 100.0 % | 74.4 % | 11.5 % | 31.1 % | 25.0 % | 0.0 % | 0 | 101 de 162 |
 
 **Juez LLM (opcional, no entra a la compuerta)**
 
@@ -118,7 +118,7 @@ Conjunto `2026-11-25/2026-11-25`: 40 documentos, 86 preguntas (32 literales, 32 
 | Corrida | Resultado |
 |---|---|
 | Medición real | pasa |
-| Control: embeddings barajados | FALLA (9 umbrales) |
+| Control: embeddings barajados | FALLA (10 umbrales) |
 | Control: recuperador al azar | FALLA (12 umbrales) |
 | Control: cifras alteradas | FALLA (4 umbrales) |
 
@@ -126,39 +126,33 @@ Conjunto `2026-11-25/2026-11-25`: 40 documentos, 86 preguntas (32 literales, 32 
 
 ## 5. Hallazgos
 
-1. **Las paráfrasis son el punto ciego del embedder de producción.** Con las palabras del artículo, los dos
+1. **Con otras palabras, el modelo anterior no encontraba casi nada.** Con las palabras del artículo, los dos
    recuperadores aciertan el 100 % en el top-3. Con otras palabras, la búsqueda por palabras clave cae a 0 %
-   (no hay qué empatar) y `nomic-embed-text` sólo sube a 15.6 % (5 de 32): lo mismo que el azar (9.4 % el
-   recuperador aleatorio, 18.8 % con los vectores barajados). La ventaja del híbrido sobre su caída (64.1 %
-   contra 56.4 % en hit@3; MRR 0.636 contra 0.542) viene sobre todo de las preguntas «multi» y de unas pocas
-   paráfrasis. nomic-embed-text-v1.5 se entrenó casi sólo en inglés; con español coloquial no capta el
-   significado.
-2. **El piso de 0.55 no separa.** Sólo rechaza 1 de las 8 preguntas fuera de dominio (12.5 %) y no le cuesta
-   nada a las que tienen respuesta. La tabla de separación lo explica: con nomic, la mejor similitud de una
-   pregunta fuera de dominio llega a 0.718 y la de una con respuesta baja a 0.561 (mediana 0.734); los rangos se
-   enciman y no hay umbral que los separe. El piso se calibró en junio con cuatro pares y dos documentos.
-3. **Un embedder multilingüe sí resuelve las paráfrasis.** Medido como referencia con el mismo conjunto,
-   `bge-m3` (multilingüe; Ollama lo sirve como `bge-m3`) llega a 93.6 % en hit@3, 84.4 % en paráfrasis, MRR
-   0.872 y cobertura de citas de 92.3 %. Su escala de similitud es otra: con el piso de 0.55 se abstiene en 6 de
-   8 fuera de dominio pero deja sin resultados al 19.2 % de las que sí tienen respuesta, así que el piso se
-   tiene que recalibrar por modelo (en bge-m3 tampoco separa del todo: 0.439 contra 0.629). La fusión RRF de
-   palabras clave y nomic no ayuda (59.0 % en hit@3, 0 % en paráfrasis: el ruido léxico empuja hacia abajo los
-   aciertos semánticos), y en una prueba exploratoria fuera del conjunto versionado los prefijos de tarea de
-   nomic (`search_query:` / `search_document:`) dejaron las paráfrasis en 12.5 %.
-4. **Siguiente paso recomendado, no aplicado aquí:** cambiar `EMBEDDING_MODEL` a `bge-m3` con un piso
-   recalibrado sobre este conjunto. No es sólo una variable: los vectores guardados de otro modelo (768 contra
-   1024 dimensiones) hacen caer la búsqueda a palabras clave (regla K3) y el relleno perezoso sólo embebe los
-   documentos SIN vector, así que hace falta re-embeber la base de cada tenant. Es una decisión de producción;
-   esta evaluación es la que la justificaría y la que diría si funcionó.
+   (no hay qué empatar) y `nomic-embed-text`, el modelo en uso hasta el 26-dic-2026, sólo subía a 15.6 % (5 de
+   32): lo mismo que el azar (9.4 % el recuperador aleatorio). Se entrenó casi sólo en inglés.
+2. **`bge-m3` sí las encuentra, y es el modelo en uso.** Con el mismo conjunto llega a 84.4 % en paráfrasis (27
+   de 32) y a 93.6 % en hit@3 (73 de 78 contra 50 de 78), con MRR de 0.872. Con los vectores barajados cae
+   como debe. La fusión RRF de palabras clave y vectores no mejora: el ruido léxico empuja hacia abajo los
+   aciertos por significado.
+3. **El piso es 0.40 y no hace milagros.** La escala de similitud cambia con el modelo, así que el 0.55 anterior
+   no servía: con bge-m3 dejaba sin nada al 19.2 % de las preguntas que sí tienen respuesta. Entre 0.40 y 0.42
+   no se pierde ningún acierto y se callan 2 de las 8 preguntas fuera de dominio; se eligió 0.40 por dejar
+   margen con el acierto más bajo (0.434). A partir de 0.44 cada pregunta ajena que se calla cuesta al menos un
+   acierto. Tampoco aquí hay un umbral que separe del todo: quien decide que no hay respuesta es el agente, no
+   el piso. Se ajustó sobre este mismo conjunto, que sólo trae 8 preguntas ajenas: con los artículos de una
+   empresa se mide otra vez (`python -m callforge.evaluation.own`).
+4. **Cambiar de modelo no era sólo una variable.** Los vectores de dos modelos no se comparan, y la base no
+   guardaba cuál hizo cada uno. Ahora lo guarda (migración 0007): un vector de otro modelo se calcula de nuevo
+   antes de compararlo, y `python -m callforge.reembed` recalcula de una vez la base de cada empresa.
 5. **Un LLM chico, medido con el prompt de producción.** La instantánea `respuestas/qwen2.5-1.5b-instruct-q4-k-m.json`
-   es el `SupportAgent` real (mismo prompt y contrato JSON) sobre la recuperación híbrida de producción, con
+   es el `SupportAgent` real (mismo prompt y contrato JSON) sobre lo que encontraba `nomic-embed-text`, con
    Qwen2.5-1.5B-Instruct Q4_K_M en llama.cpp, temperatura 0 y semilla fija; el juez es el mismo modelo. Cita
    algo válido en el 96.2 % de las respuestas y nunca un fragmento inexistente, pero sólo el 61.1 % de sus
    afirmaciones están respaldadas por lo que cita (51.9 % de respuestas totalmente fieles), y 13 de sus 198
    afirmaciones traen una cifra que no está en sus citas: en P081, fuera de dominio, inventó un rango de
    precios de celulares («$100 a $500») y citó dos fragmentos que no hablan de eso; en P005 dio la regla de
    la contraseña del wifi con la cifra correcta pero citando el fragmento equivocado. Trae los hechos clave
-   igual que el extractivo (48.1 %) con mejor F1 contra la referencia (39.9 % contra 31.8 %), se abstiene
+   igual que el extractivo con ese mismo buscador (48.1 %) con mejor F1 contra la referencia (39.9 % contra 31.8 %), se abstiene
    bien en 3 de 8 fuera de dominio y nunca se abstiene cuando sí hay respuesta. Dos de sus negativas («no puedo
    ayudarte con eso», «no tengo información sobre el resultado del partido») citan fragmentos de todos modos;
    la métrica no las cuenta como abstención (abstenerse es no citar nada).
@@ -169,11 +163,12 @@ Conjunto `2026-11-25/2026-11-25`: 40 documentos, 86 preguntas (32 literales, 32 
    cobramos por cancelar el servicio» comparte las palabras de su fuente y la contradice. El juez de 1.5B no
    pudo calificar 13 respuestas (salida fuera de contrato), por eso no bloquea nada.
 7. **El extractivo es la línea base, no la meta.** Copia oraciones de los fragmentos, así que su fidelidad es
-   100 % por construcción; lo que mide es el camino recuperación → respuesta: cita la fuente esperada en 60.3 %
-   y trae los hechos clave en 48.1 %, acotado por el 64.1 % de hit@3 y por la elección de oraciones.
-8. **Los controles negativos funcionan.** Con los vectores barajados el híbrido cae a 10.3 % en hit@3 y la
-   compuerta falla en 9 umbrales; con un recuperador al azar, en 12; con las cifras de las respuestas movidas
-   en uno (60 → 61), la fidelidad del extractivo baja de 100 % a 40.4 %, la del LLM de 61.1 % a 18.7 %, y la
+   100 % por construcción; lo que mide es el camino recuperación → respuesta: con `bge-m3` cita la fuente
+   esperada en 74.4 % (antes 60.3 %) y trae los hechos clave en 55.1 % (antes 48.1 %). Lo que falta hasta el
+   93.6 % de hit@3 se pierde al elegir las oraciones.
+8. **Los controles negativos funcionan.** Con los vectores barajados el híbrido cae a 3.9 % en hit@3 y la
+   compuerta falla en 10 umbrales; con un recuperador al azar, en 12; con las cifras de las respuestas movidas
+   en uno (60 → 61), la fidelidad del extractivo baja de 100 % a 38.5 %, la del LLM de 61.1 % a 18.7 %, y la
    compuerta falla en 4 umbrales.
 
 ## 6. Compuerta del CI
@@ -201,6 +196,8 @@ este informe.
 - Cada documento es un fragmento (de 33 a 111 palabras): no se evalúa la partición en fragmentos.
 - Con 32 preguntas por tipo, cada pregunta mueve 3.1 puntos; las diferencias pequeñas entre configuraciones no
   son significativas. Las grandes (15.6 % contra 84.4 % en paráfrasis) sí.
+- La instantánea del LLM se hizo con lo que encontraba el modelo anterior. Mide si el agente es fiel a los
+  fragmentos que ve, no cuánto mejoran sus respuestas con el buscador nuevo: eso falta repetirlo.
 - Los hechos clave se comparan textualmente: una respuesta correcta que dice «un minuto» en vez de «60
   segundos» cuenta como faltante. El F1 contra la referencia compensa en parte.
 - El verificador de fidelidad es léxico: una afirmación que niega su fuente con las mismas palabras («no se

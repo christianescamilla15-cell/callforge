@@ -57,7 +57,7 @@ def test_postgres_migra_a_head_y_la_0006_va_y_vuelve(motor):
     with motor.connect() as conexion:
         command.upgrade(_config(conexion), "head")
         conexion.commit()
-        assert conexion.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0006"
+        assert conexion.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0007"
     assert "companion_memories" not in inspect(motor).get_table_names()
 
 

@@ -66,6 +66,11 @@ python scripts\smoke_service.py                  # humo del servicio instalado
 `companion_memories` (ver ADR 0004). Respaldar `support_agents.db` antes de reiniciar si esas memorias
 importan; el resto de los datos de soporte no se toca.
 
+**Cambiar el modelo de búsqueda** (o actualizar una instalación que usaba `nomic-embed-text`): `ollama pull bge-m3`, definir
+`EMBEDDING_MODEL=bge-m3` y `KNOWLEDGE_MIN_SIMILARITY=0.40`, y correr `python -m callforge.reembed`. Recalcula los vectores de
+todas las empresas; se puede cortar y repetir. Mientras falte alguno, esa empresa busca por palabras. Otro modelo necesita su
+propio mínimo: se mide con `python -m callforge.evaluation.own`.
+
 ## Scripts manuales (no entran al CI)
 
 Necesitan red, una llave, Ollama, una GPU o RunPod, y miden calidad o velocidad de modelos reales:

@@ -1,4 +1,4 @@
-"""Sanity probe: real nomic-embed-text cosine ranges for the similarity floor."""
+"""Sanity probe: real cosine ranges for the similarity floor."""
 import sys
 
 sys.path.insert(0, "src")

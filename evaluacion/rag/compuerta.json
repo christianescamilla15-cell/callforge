@@ -1,5 +1,5 @@
 {
-  "descripcion": "Compuerta del CI sobre métricas DETERMINISTAS (sin LLM). Umbrales medidos el 2026-11-25 sobre el conjunto 2026-11-25 con los defaults de producción (top-k 3, piso 0.55, nomic-embed-text) y un margen de ~0.02; las respuestas del LLM salen de la instantánea versionada (deterministas sobre ella): una regresión real o un sabotaje (embeddings barajados, recuperador al azar, cifras alteradas) los cruza; ver docs/evaluacion_rag.md. Se suben cuando la medición sube; bajarlos exige explicarlo en el informe.",
+  "descripcion": "Compuerta del CI sobre métricas DETERMINISTAS (sin LLM). Umbrales medidos el 2026-12-26 sobre el conjunto 2026-11-25 con los defaults de producción (top-k 3, piso 0.40, bge-m3) y un margen de ~0.02; las respuestas del LLM salen de la instantánea versionada (deterministas sobre ella): una regresión real o un sabotaje (embeddings barajados, recuperador al azar, cifras alteradas) los cruza; ver docs/evaluacion_rag.md. Se suben cuando la medición sube; bajarlos exige explicarlo en el informe.",
   "relaciones": [
     {
       "mayor_o_igual": "recuperacion.hibrido hit@3",
@@ -18,18 +18,18 @@
       "hit@3.literal": 0.96
     },
     "recuperacion.hibrido": {
-      "hit@3": 0.62,
-      "mrr": 0.61,
-      "cobertura_citas@3": 0.6,
+      "hit@3": 0.91,
+      "mrr": 0.85,
+      "cobertura_citas@3": 0.9,
       "hit@3.literal": 0.96,
-      "hit@3.parafrasis": 0.12,
-      "hit@3.multi": 0.85
+      "hit@3.parafrasis": 0.81,
+      "hit@3.multi": 0.92
     },
     "respuestas.extractivo_hibrido": {
       "fidelidad": 0.98,
       "con_cita_valida": 0.98,
-      "cita_fuente_esperada": 0.58,
-      "hechos_clave": 0.46
+      "cita_fuente_esperada": 0.72,
+      "hechos_clave": 0.53
     },
     "respuestas.llm_qwen2.5-1.5b-instruct-q4-k-m": {
       "fidelidad": 0.59,

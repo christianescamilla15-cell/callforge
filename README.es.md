@@ -18,12 +18,12 @@ primeros:
 | | Con las palabras del artículo | Con otras palabras |
 |---|---:|---:|
 | Sólo palabras clave | 32 de 32 | 0 de 32 |
-| El modelo en uso, `nomic-embed-text` | 32 de 32 | 5 de 32 |
-| El candidato, `bge-m3` | 32 de 32 | 27 de 32 |
-| Control: vectores revueltos | 1 de 32 | 6 de 32 |
+| El modelo que usaba antes, `nomic-embed-text` | 32 de 32 | 5 de 32 |
+| El modelo en uso, `bge-m3` | 32 de 32 | 27 de 32 |
+| Control: vectores revueltos | 0 de 32 | 2 de 32 |
 
-Cuando la gente pregunta con otras palabras, el modelo en uso no le gana al control. Leyendo unas cuantas respuestas buenas
-nunca se habría visto. [El informe completo](docs/evaluacion_rag.md).
+Cuando la gente preguntaba con otras palabras, el primer modelo no encontraba casi nada. Leyendo unas cuantas respuestas
+buenas nunca se habría visto; se vio al medirlo, y por eso se cambió. [El informe completo](docs/evaluacion_rag.md).
 
 La evaluación corre en cada cambio y lo puede frenar. También corre con sabotajes a propósito: vectores revueltos, búsqueda
 al azar y cifras alteradas. Si una versión saboteada pasa, la que está mal es la medición.
@@ -52,14 +52,13 @@ equipo. Con los 40 artículos de este repositorio da las mismas cifras que el in
 | Cuándo llamar a una persona | Lo decide una política aparte, no el agente |
 | Varias empresas a la vez | Cada una ve sólo lo suyo, con su propia llave |
 | Voz | Whisper, que corre en Groq, para escuchar. Kokoro, en un procesador normal, para hablar |
-| Pruebas | [94 reglas de negocio](docs/reglas.md), cada una con la suya. 347 pruebas corren sin internet, y el CI agrega PostgreSQL |
+| Pruebas | [97 reglas de negocio](docs/reglas.md), cada una con la suya. 351 pruebas corren sin internet, y el CI agrega PostgreSQL |
 
 ## Lo que no es
 
 - **No ha atendido clientes reales.** 38 de los 40 artículos son sintéticos.
-- **El cambio a `bge-m3` está recomendado, no hecho.** Sus 27 de 32 son sin parecido mínimo. Con el de hoy (0.55)
-  encontraría 13 de 32, así que hay que ajustarlo otra vez y recalcular los vectores de cada cliente.
-- **Ningún parecido mínimo separa del todo** lo que los artículos cubren de lo que no.
+- **La búsqueda no sabe cuándo callarse.** De 8 preguntas que los artículos no cubren, en 2 no trae nada. Ningún parecido
+  mínimo las separa del todo; decir «no sé» le toca al agente.
 - **WhatsApp y correo no están conectados.** El chat web sí.
 
 Cómo levantarlo, la arquitectura y los ejemplos están en el [README en inglés](README.md#quick-start).

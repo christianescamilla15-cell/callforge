@@ -17,12 +17,12 @@ fixed questions over 40 articles. This is how often the right article came up am
 | | Asked with the article's words | Asked in other words |
 |---|---:|---:|
 | Keywords only | 32 of 32 | 0 of 32 |
-| The model in use, `nomic-embed-text` | 32 of 32 | 5 of 32 |
-| The candidate, `bge-m3` | 32 of 32 | 27 of 32 |
-| Control: shuffled vectors | 1 of 32 | 6 of 32 |
+| The model it used before, `nomic-embed-text` | 32 of 32 | 5 of 32 |
+| The model in use, `bge-m3` | 32 of 32 | 27 of 32 |
+| Control: shuffled vectors | 0 of 32 | 2 of 32 |
 
-When people ask in other words, the model in use does no better than the control. Reading a few good answers would never
-have shown it. [The full report](docs/evaluacion_rag.md) (in Spanish).
+When people asked in other words, the first model found almost nothing. Reading a few good answers would never have shown
+it; measuring did, and that is why it was replaced. [The full report](docs/evaluacion_rag.md) (in Spanish).
 
 The evaluation runs on every change and can block it. It also runs against deliberate sabotage: shuffled vectors, a random
 search and altered figures. If a sabotaged version passes, the check itself is broken.
@@ -51,14 +51,13 @@ your machine. On this repository's 40 articles it gives the same figures as the 
 | When to call a person | A separate policy decides, not the agent |
 | Several companies at once | Each one sees only its own data, with its own key |
 | Voice | Whisper, hosted by Groq, to listen. Kokoro, on an ordinary CPU, to speak |
-| Tests | [94 business rules](docs/reglas.md), each with its own. 347 tests run offline, and CI adds PostgreSQL |
+| Tests | [97 business rules](docs/reglas.md), each with its own. 351 tests run offline, and CI adds PostgreSQL |
 
 ## What it isn't
 
 - **It hasn't served real customers.** 38 of the 40 articles are synthetic.
-- **The switch to `bge-m3` is recommended, not made.** Its 27 of 32 is without a minimum similarity. With today's minimum
-  (0.55) it would find 13 of 32, so that has to be tuned again, and every customer's vectors recomputed.
-- **No minimum similarity fully separates** what the articles cover from what they don't.
+- **The search doesn't know when to keep quiet.** Of 8 questions the articles don't cover, it returns nothing for 2. No
+  minimum similarity fully separates them; saying "I don't know" is left to the agent.
 - **WhatsApp and email are not connected.** The web chat is.
 
 ## Architecture
@@ -105,7 +104,7 @@ C4 model (context, containers, components), the support turn and the conversatio
 ### Message flow (text)
 
 1. **Router** classifies intent, category, urgency, frustration → picks next agent.
-2. Knowledge retrieval: keyword + embeddings hybrid (`HybridKnowledgeStore`, similarity floor 0.55 calibrated empirically).
+2. Knowledge retrieval: keyword + embeddings hybrid (`HybridKnowledgeStore`, similarity floor 0.40, measured for `bge-m3`).
 3. **Support** or **Troubleshooting** answers using ONLY that context (anti-hallucination).
 4. **Quality** scores the answer. If low → 1 retry with feedback.
 5. **Escalation policy** (testable dataclass, NOT inside the agent): quality_threshold, confidence_threshold, max_retries, customer-asked-for-human signal.
@@ -202,7 +201,7 @@ If `API_TOKEN` is set in `.env`, add `-H "X-API-Token: <token>"` to each request
 ```bash
 pip install -r requirements-dev.txt
 ruff check .
-pytest                                   # 347 tests, offline (PostgreSQL ones skip without a database)
+pytest                                   # 351 tests, offline (PostgreSQL ones skip without a database)
 PYTHONPATH=src python -m callforge.evaluation.rag --compuerta   # RAG gate (deterministic, cached real embeddings)
 ```
 
@@ -225,7 +224,7 @@ Every change runs CodeQL, Semgrep, Trivy (dependencies, Dockerfile and image), p
 ## Roadmap
 
 - ✅ Alembic migrations embedded, auto-stamp at boot
-- ✅ Hybrid retrieval (embeddings + keyword) with empirically-calibrated 0.55 floor
+- ✅ Hybrid retrieval (embeddings + keyword) with a measured similarity floor; each vector records its model
 - ✅ Guided resolution: `ResolutionStep` persistent — Troubleshooting agent sees prior steps, never repeats
 - ✅ Webchat (`/webchat`) + WebSocket (`/webchat/ws`) reusing same use cases
 - ✅ Dashboard (`/dashboard`) over `/metrics` + tickets tray, auto-refresh

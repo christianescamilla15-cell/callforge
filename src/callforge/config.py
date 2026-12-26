@@ -87,10 +87,10 @@ class Settings(BaseSettings):
 
     # Local embeddings for knowledge retrieval (requires Ollama)
     embeddings_enabled: bool = True
-    embedding_model: str = "nomic-embed-text"
-    # Empirical floor for nomic-embed-text: relevant pairs score ~0.7+,
-    # unrelated pairs ~0.45-0.52 (probed live 2026-06-10).
-    knowledge_min_similarity: float = 0.55
+    embedding_model: str = "bge-m3"
+    # Measured for bge-m3 on the evaluation set: it costs no right answer there, and little
+    # more can be asked of it (docs/evaluacion_rag.md §5). Another model needs its own.
+    knowledge_min_similarity: float = 0.40
 
     llm_timeout_seconds: float = 30.0
 

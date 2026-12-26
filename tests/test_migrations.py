@@ -73,7 +73,7 @@ def _indices(engine, table: str) -> set[str]:
 def test_head_no_longer_has_the_companion_table(tmp_path):
     engine = build_engine(f"sqlite:///{tmp_path / 'head.db'}")
     run_migrations(engine)
-    assert _version(engine) == "0006"
+    assert _version(engine) == "0007"
     assert "companion_memories" not in inspect(engine).get_table_names()
 
 
@@ -119,10 +119,29 @@ def test_companion_drop_round_trips_upgrade_downgrade_upgrade(tmp_path):
         config.attributes["connection"] = connection
         command.upgrade(config, "head")
         connection.commit()
-    assert _version(engine) == "0006"
+    assert _version(engine) == "0007"
     assert "companion_memories" not in inspect(engine).get_table_names()
     with engine.connect() as connection:  # support data survives the round trip
         assert connection.execute(text("SELECT count(*) FROM conversations")).scalar() == 1
+
+
+def test_vectors_from_before_0007_are_kept_without_a_model(tmp_path):
+    """Nobody wrote down which model made them: they stay, unnamed, and the store computes them again."""
+    engine = build_engine(f"sqlite:///{tmp_path / 'vectors.db'}")
+    config = _alembic_config()
+    with engine.connect() as connection:
+        config.attributes["connection"] = connection
+        command.upgrade(config, "0006")
+        connection.execute(text(
+            "INSERT INTO knowledge_documents (id, tenant_id, title, content, tags, embedding, created_at) "
+            "VALUES ('d1', 'default', 'Modem', 'texto', '[]', '[0.1, 0.2]', CURRENT_TIMESTAMP)"))
+        connection.commit()
+        command.upgrade(config, "head")
+        row = connection.execute(text("SELECT embedding, embedding_model FROM knowledge_documents")).one()
+        assert tuple(row) == ("[0.1, 0.2]", None)
+        command.downgrade(config, "0006")
+        connection.commit()
+    assert "embedding_model" not in {c["name"] for c in inspect(engine).get_columns("knowledge_documents")}
 
 
 def test_history_naming_a_retired_agent_still_reads(tmp_path):
