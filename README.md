@@ -27,6 +27,21 @@ have shown it. [The full report](docs/evaluacion_rag.md) (in Spanish).
 The evaluation runs on every change and can block it. It also runs against deliberate sabotage: shuffled vectors, a random
 search and altered figures. If a sabotaged version passes, the check itself is broken.
 
+## Measure it on your articles
+
+Before you put an assistant on top of your documents, find out whether the search can find them. You need a folder of `.md`
+or `.txt` files, one subject each, and a CSV with two columns: `pregunta`, the question as a customer would ask it, and
+`articulo`, the file that answers it. Leave it empty when none does.
+
+```bash
+ollama pull bge-m3
+PYTHONPATH=src python -m callforge.evaluation.own articles/ questions.csv --modelo bge-m3 --salida result.csv
+```
+
+It says how often the right article came up among the first three, with keywords alone and with each model, and lists what it
+missed. It also repeats the count with shuffled vectors: whatever still comes out right there is luck. Everything runs on
+your machine. On this repository's 40 articles it gives the same figures as the report. Its messages are in Spanish.
+
 ## What is inside
 
 | | |
@@ -36,7 +51,7 @@ search and altered figures. If a sabotaged version passes, the check itself is b
 | When to call a person | A separate policy decides, not the agent |
 | Several companies at once | Each one sees only its own data, with its own key |
 | Voice | Whisper, hosted by Groq, to listen. Kokoro, on an ordinary CPU, to speak |
-| Tests | [94 business rules](docs/reglas.md), each with its own. 335 tests run offline, and CI adds PostgreSQL |
+| Tests | [94 business rules](docs/reglas.md), each with its own. 347 tests run offline, and CI adds PostgreSQL |
 
 ## What it isn't
 
@@ -187,7 +202,7 @@ If `API_TOKEN` is set in `.env`, add `-H "X-API-Token: <token>"` to each request
 ```bash
 pip install -r requirements-dev.txt
 ruff check .
-pytest                                   # 335 tests, offline (PostgreSQL ones skip without a database)
+pytest                                   # 347 tests, offline (PostgreSQL ones skip without a database)
 PYTHONPATH=src python -m callforge.evaluation.rag --compuerta   # RAG gate (deterministic, cached real embeddings)
 ```
 

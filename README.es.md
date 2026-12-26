@@ -28,6 +28,21 @@ nunca se habría visto. [El informe completo](docs/evaluacion_rag.md).
 La evaluación corre en cada cambio y lo puede frenar. También corre con sabotajes a propósito: vectores revueltos, búsqueda
 al azar y cifras alteradas. Si una versión saboteada pasa, la que está mal es la medición.
 
+## Mídelo con tus artículos
+
+Antes de ponerle un asistente a tus documentos, averigua si la búsqueda los encuentra. Hacen falta una carpeta con archivos
+`.md` o `.txt`, uno por tema, y un CSV con dos columnas: `pregunta`, como la haría un cliente, y `articulo`, el archivo que la
+responde. Déjala vacía si ninguno la responde.
+
+```bash
+ollama pull bge-m3
+PYTHONPATH=src python -m callforge.evaluation.own articulos/ preguntas.csv --modelo bge-m3 --salida resultado.csv
+```
+
+Dice cuántas veces salió el artículo correcto entre los tres primeros, con palabras solas y con cada modelo, y lista lo que no
+encontró. También repite la cuenta con los vectores revueltos: lo que siga saliendo bien ahí es suerte. Todo corre en tu
+equipo. Con los 40 artículos de este repositorio da las mismas cifras que el informe.
+
 ## Qué trae
 
 | | |
@@ -37,7 +52,7 @@ al azar y cifras alteradas. Si una versión saboteada pasa, la que está mal es 
 | Cuándo llamar a una persona | Lo decide una política aparte, no el agente |
 | Varias empresas a la vez | Cada una ve sólo lo suyo, con su propia llave |
 | Voz | Whisper, que corre en Groq, para escuchar. Kokoro, en un procesador normal, para hablar |
-| Pruebas | [94 reglas de negocio](docs/reglas.md), cada una con la suya. 335 pruebas corren sin internet, y el CI agrega PostgreSQL |
+| Pruebas | [94 reglas de negocio](docs/reglas.md), cada una con la suya. 347 pruebas corren sin internet, y el CI agrega PostgreSQL |
 
 ## Lo que no es
 
